@@ -29,11 +29,9 @@ public final class PetFace {
 		List<Box> boxes = new ArrayList<>();
 		build(boxes, kind, blink, time);
 		out.submitCustomGeometry(ps, RenderTypes.debugFilledBox(), (pose, buf) -> {
-			for (Box b : boxes) {
-				// Обе стороны спрайта, чтобы мордочку было видно и сзади.
-				quad(pose, buf, b, Z);
-				quad(pose, buf, b, -Z);
-			}
+			// Мордочка только с одной стороны — спереди (куда смотрит питомец).
+			float side = PetConfig.get().faceFront ? Z : -Z;
+			for (Box b : boxes) quad(pose, buf, side < 0 ? mirror(b) : b, side);
 		});
 	}
 
@@ -149,6 +147,11 @@ public final class PetFace {
 		b.add(new Box(-0.04f, my + 0.005f, 0.04f, my + 0.025f, DARK));
 		b.add(new Box(-0.07f, my - 0.02f, -0.04f, my + 0.005f, DARK));
 		b.add(new Box(0.04f, my - 0.02f, 0.07f, my + 0.005f, DARK));
+	}
+
+	/** Зеркально по X — чтобы с обратной стороны лицо не было «наоборот». */
+	private static Box mirror(Box b) {
+		return new Box(-b.x2(), b.y1(), -b.x1(), b.y2(), b.color());
 	}
 
 	private static void quad(PoseStack.Pose pose, VertexConsumer buf, Box b, float z) {

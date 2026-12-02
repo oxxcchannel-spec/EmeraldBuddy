@@ -881,7 +881,7 @@ public final class EmeraldPet {
 	}
 
 	private static boolean free(ClientLevel lvl, Vec3 p) {
-		return lvl != null && lvl.noCollision(box(p));
+		return lvl != null && PetPhysics.free(lvl, box(p));
 	}
 
 	private boolean[] move(ClientLevel lvl, double dx, double dy, double dz) {

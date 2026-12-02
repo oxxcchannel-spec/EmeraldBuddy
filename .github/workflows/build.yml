@@ -16,20 +16,32 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-      - name: Build
-        id: build
+
+      - name: Build for Minecraft 26.2
+        id: b262
         continue-on-error: true
         run: |
           chmod +x gradlew
-          ./gradlew build --no-configuration-cache --stacktrace > build-log.txt 2>&1
-      - name: Publish jar and log to the "build" branch
+          ./gradlew build --no-configuration-cache --stacktrace > build-log-26.2.txt 2>&1
+
+      - name: Build for Minecraft 1.21.11
+        id: b12111
+        continue-on-error: true
+        working-directory: versions/1.21.11
+        run: |
+          chmod +x gradlew
+          ./gradlew build --no-configuration-cache --stacktrace > ../../build-log-1.21.11.txt 2>&1
+
+      - name: Publish jars and logs to the "build" branch
         if: always()
         run: |
           mkdir -p out
-          cp build-log.txt out/ || true
-          cp build/libs/*.jar out/ 2>/dev/null || true
+          cp build-log-*.txt out/ || true
+          cp build/libs/emeraldbuddy-*.jar out/ 2>/dev/null || true
+          cp versions/1.21.11/build/libs/emeraldbuddy-*.jar out/ 2>/dev/null || true
           rm -f out/*-sources.jar
-          echo "${{ steps.build.outcome }}" > out/STATUS.txt
+          echo "26.2=${{ steps.b262.outcome }}" > out/STATUS.txt
+          echo "1.21.11=${{ steps.b12111.outcome }}" >> out/STATUS.txt
           echo "${{ github.sha }}" >> out/STATUS.txt
           cd out
           git init -q
@@ -37,15 +49,19 @@ jobs:
           git config user.email "github-actions@users.noreply.github.com"
           git checkout -q -b build
           git add -A
-          git commit -q -m "Build of ${{ github.sha }}: ${{ steps.build.outcome }}"
+          git commit -q -m "Build of ${{ github.sha }}"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" build
+
       - name: Release
-        if: steps.build.outcome == 'success'
+        if: steps.b262.outcome == 'success' && steps.b12111.outcome == 'success'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Emerald Buddy (сборка ${{ github.run_number }})
-          files: build/libs/emeraldbuddy-*.jar
-      - name: Fail if build failed
-        if: steps.build.outcome != 'success'
+          name: Emerald Buddy (сборка ${{ github.run_number }}) — 26.2 и 1.21.11
+          files: |
+            build/libs/emeraldbuddy-*.jar
+            versions/1.21.11/build/libs/emeraldbuddy-*.jar
+
+      - name: Fail if a build failed
+        if: steps.b262.outcome != 'success' || steps.b12111.outcome != 'success'
         run: exit 1

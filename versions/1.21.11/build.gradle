@@ -1,0 +1,117 @@
+/*
+ * Emerald Buddy для Minecraft 1.21.11.
+ *
+ * Код мода общий с версией 26.2 (лежит в корне репозитория, src/main).
+ * Перед компиляцией задача portSources копирует его сюда и автоматически
+ * заменяет то, что в 1.21.11 называется по-другому (рендер мира, HUD, клавиши, команды, экраны).
+ * Поэтому менять код нужно только в одном месте — в корневом src/main.
+ */
+plugins {
+	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+}
+
+base {
+	archivesName = "emeraldbuddy"
+}
+
+repositories {
+	mavenCentral()
+	maven {
+		name = "henkelmax"
+		url = "https://maven.maxhenkel.de/repository/public"
+	}
+}
+
+def common = file("../../src/main")
+def ported = layout.buildDirectory.dir("ported")
+
+// Замены: [регулярное выражение, на что заменить]. Порядок важен.
+def replacements = [
+	// Рендер мира: в 26.2 — LevelRenderEvents/LevelRenderContext, в 1.21.11 — WorldRenderEvents/WorldRenderContext.
+	[/net\.fabricmc\.fabric\.api\.client\.rendering\.v1\.level\.LevelRenderContext/, 'net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext'],
+	[/net\.fabricmc\.fabric\.api\.client\.rendering\.v1\.level\.LevelRenderEvents/, 'net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents'],
+	[/LevelRenderEvents\.COLLECT_SUBMITS/, 'WorldRenderEvents.AFTER_ENTITIES'],
+	[/\bLevelRenderContext\b/, 'WorldRenderContext'],
+	[/\bctx\.poseStack\(\)/, 'ctx.matrices()'],
+	[/\bctx\.submitNodeCollector\(\)/, 'ctx.commandQueue()'],
+	[/\bctx\.levelState\(\)/, 'ctx.worldState()'],
+	// Клавиши.
+	[/net\.fabricmc\.fabric\.api\.client\.keymapping\.v1\.KeyMappingHelper/, 'net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper'],
+	[/KeyMappingHelper\.registerKeyMapping/, 'KeyBindingHelper.registerKeyBinding'],
+	// Клиентские команды.
+	[/net\.fabricmc\.fabric\.api\.client\.command\.v2\.ClientCommands;/, 'net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;'],
+	[/\bClientCommands\./, 'ClientCommandManager.'],
+	// Интерфейс: GuiGraphicsExtractor → GuiGraphics.
+	[/\bGuiGraphicsExtractor\b/, 'GuiGraphics'],
+	[/\.centeredText\(/, '.drawCenteredString('],
+	[/\bg\.text\(/, 'g.drawString('],
+	[/public void extractRenderState\(GuiGraphics g, int mouseX, int mouseY, float delta\)/, 'public void render(GuiGraphics g, int mouseX, int mouseY, float delta)'],
+	[/super\.extractRenderState\(/, 'super.render('],
+	// Экраны: в 26.2 через mc.gui, в 1.21.11 — прямо у Minecraft.
+	[/\.gui\.screen\(\)/, '.screen'],
+	[/\.gui\.setScreen\(/, '.setScreen('],
+]
+
+tasks.register('portSources', Copy) {
+	from("${common}/java")
+	into(ported.map { it.dir("java") })
+	inputs.property("replacements", replacements.collect { it[0].toString() + "=>" + it[1] }.join("\n"))
+	filteringCharset = 'UTF-8'
+	filter { String line ->
+		def out = line
+		replacements.each { r -> out = out.replaceAll(r[0], r[1]) }
+		out
+	}
+}
+
+sourceSets {
+	main {
+		java {
+			srcDirs = [ported.map { it.dir("java") }, "src/override/java"]
+		}
+		resources {
+			srcDirs = ["${common}/resources"]
+		}
+	}
+}
+
+compileJava.dependsOn tasks.named('portSources')
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	mappings loom.officialMojangMappings()
+	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	implementation("com.alphacephei:vosk:${project.vosk_version}") {
+		exclude group: 'net.java.dev.jna'
+	}
+	include("com.alphacephei:vosk:${project.vosk_version}") {
+		exclude group: 'net.java.dev.jna'
+	}
+
+	compileOnly "de.maxhenkel.voicechat:voicechat-api:${project.voicechat_api_version}"
+	compileOnly "com.google.code.findbugs:jsr305:3.0.2"
+}
+
+processResources {
+	def version = project.version
+	inputs.property "version", version
+	filesMatching("fabric.mod.json") {
+		expand "version": version
+		filter { String line ->
+			line.replace('"minecraft": "~26.2"', '"minecraft": "~1.21.11"')
+				.replace('"java": ">=25"', '"java": ">=21"')
+		}
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 21
+	it.options.encoding = "UTF-8"
+}
+
+java {
+	sourceCompatibility = JavaVersion.VERSION_21
+	targetCompatibility = JavaVersion.VERSION_21
+}

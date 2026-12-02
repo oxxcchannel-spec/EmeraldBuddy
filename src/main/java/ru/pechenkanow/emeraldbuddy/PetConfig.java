@@ -26,6 +26,11 @@ public final class PetConfig {
 	/** FOLLOW / STAY / SHOULDER / POCKET — запоминается между заходами. */
 	public String mode = "FOLLOW";
 
+	/** Мордочка спереди (true) или на другой стороне (false) — на случай, если модель повёрнута. */
+	public boolean faceFront = true;
+	/** Ключ активации мода. */
+	public String licenseKey = "";
+
 	// --- Аксессуары (id предметов) ---
 	public String hat = "";
 	public String hold = "";

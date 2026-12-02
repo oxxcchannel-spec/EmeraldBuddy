@@ -46,6 +46,7 @@ public final class EmeraldBuddyClient implements ClientModInitializer {
 
 	private static KeyMapping keyInteract, keyPocket, keyStay, keyTalk, keyMenu;
 	private static boolean openMenuNextTick;
+	private static boolean licenseNotified;
 
 	public static EmeraldPet pet() {
 		return pet;
@@ -68,7 +69,7 @@ public final class EmeraldBuddyClient implements ClientModInitializer {
 
 		// Сообщение в чат, начинающееся с @ — вопрос питомцу (на сервер не уходит).
 		ClientSendMessageEvents.ALLOW_CHAT.register(message -> {
-			if (message.startsWith("@") && message.length() > 1) {
+			if (message.startsWith("@") && message.length() > 1 && License.isActive()) {
 				String q = message.substring(1).strip();
 				showQuestion(q);
 				Brain.ask(q);
@@ -80,7 +81,7 @@ public final class EmeraldBuddyClient implements ClientModInitializer {
 		// Скрываем служебные сообщения «питомец ↔ питомец».
 		ClientReceiveMessageEvents.ALLOW_CHAT.register((message, signed, sender, type, time) -> {
 			if (Friends.onMessage(message)) return false;
-			OtherVoices.onChat(message); // игрок рядом пишет «Изи, ...» в чат
+			if (License.isActive()) OtherVoices.onChat(message); // игрок рядом пишет «Изи, ...» в чат
 			return true;
 		});
 		ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> !Friends.onMessage(message));
@@ -100,6 +101,17 @@ public final class EmeraldBuddyClient implements ClientModInitializer {
 		if (mc.player == null || mc.level == null) {
 			pet = null;
 			greeted = false;
+			licenseNotified = false;
+			return;
+		}
+		// Без активации питомец не появляется.
+		if (!License.isActive()) {
+			pet = null;
+			if (!licenseNotified) {
+				licenseNotified = true;
+				mc.player.sendSystemMessage(Component.literal("§a◆ Изумрудный питомец§7 не активирован. Введи ключ: §f/gemkey <ключ>"
+						+ (License.lastError().isEmpty() || PetConfig.get().licenseKey.isBlank() ? "" : "\n§c" + License.lastError())));
+			}
 			return;
 		}
 		if (pet == null) {
@@ -169,10 +181,35 @@ public final class EmeraldBuddyClient implements ClientModInitializer {
 	// ================================================================== /gem
 
 	private static void registerCommands(CommandDispatcher<FabricClientCommandSource> d, CommandBuildContext build) {
+		// Активация — доступна всегда.
+		for (String name : new String[]{"gemkey", "emeraldkey"}) {
+			d.register(ClientCommands.literal(name)
+					.executes(c -> {
+						License.Info i = License.info();
+						c.getSource().sendFeedback(Component.literal(i == null
+								? "§7Мод не активирован. Введи: §f/" + name + " <ключ>"
+								: "§aАктивирован§7 для: §f" + ("*".equals(i.nick()) ? "любого игрока" : i.nick())
+								+ "§7, срок: §f" + ("never".equals(i.expires()) ? "бессрочно" : "до " + i.expires())));
+						return 1;
+					})
+					.then(ClientCommands.argument("key", StringArgumentType.greedyString()).executes(c -> {
+						c.getSource().sendFeedback(Component.literal(License.activate(StringArgumentType.getString(c, "key"))));
+						licenseNotified = false;
+						return 1;
+					})));
+		}
+
 		LiteralArgumentBuilder<FabricClientCommandSource> root = ClientCommands.literal("gem")
+				.requires(src -> License.isActive())
 				.executes(c -> help(c.getSource()));
 
 		root.then(ClientCommands.literal("help").executes(c -> help(c.getSource())));
+		root.then(ClientCommands.literal("face").then(ClientCommands.literal("flip").executes(c -> {
+			PetConfig.get().faceFront = !PetConfig.get().faceFront;
+			PetConfig.save();
+			c.getSource().sendFeedback(Component.literal("§aМордочка перенесена на другую сторону"));
+			return 1;
+		})));
 
 		root.then(ClientCommands.literal("ask").then(ClientCommands.argument("text", StringArgumentType.greedyString())
 				.executes(c -> {
@@ -510,7 +547,15 @@ public final class EmeraldBuddyClient implements ClientModInitializer {
 		}));
 
 		LiteralCommandNode<FabricClientCommandSource> node = d.register(root);
-		d.register(ClientCommands.literal("emerald").executes(c -> help(c.getSource())).redirect(node));
+		d.register(ClientCommands.literal("emerald").requires(src -> License.isActive()).executes(c -> help(c.getSource())).redirect(node));
+
+		// Перевернуть мордочку на другую сторону.
+		d.register(ClientCommands.literal("gemface").requires(src -> License.isActive()).executes(c -> {
+			PetConfig.get().faceFront = !PetConfig.get().faceFront;
+			PetConfig.save();
+			c.getSource().sendFeedback(Component.literal("§aМордочка перенесена на другую сторону"));
+			return 1;
+		}));
 	}
 
 	private static int setWhisper(FabricClientCommandSource src, String model) {

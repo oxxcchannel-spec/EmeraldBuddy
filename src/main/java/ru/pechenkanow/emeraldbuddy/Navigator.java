@@ -81,6 +81,7 @@ public final class Navigator {
 					if (dy > 0) cost += 0.6;          // прыжок
 					if (dy < 0) cost += 0.25 * -dy;   // спуск
 					cost += danger(lvl, next);        // край лужи/лавы
+					if (PetPhysics.isDoor(lvl.getBlockState(next))) cost += 0.3; // двери видит и проходит
 					double g = cur.g + cost;
 					Double old = best.get(next);
 					if (old != null && old <= g) continue;
@@ -143,7 +144,7 @@ public final class Navigator {
 	public static boolean passable(ClientLevel lvl, BlockPos p) {
 		double x = p.getX() + 0.5, y = p.getY() + 0.01, z = p.getZ() + 0.5;
 		AABB box = new AABB(x - EmeraldPet.R, y, z - EmeraldPet.R, x + EmeraldPet.R, y + EmeraldPet.H, z + EmeraldPet.R);
-		if (!lvl.noCollision(box)) return false;
+		if (!PetPhysics.free(lvl, box)) return false;
 		BlockState s = lvl.getBlockState(p);
 		String id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath();
 		return !(id.equals("fire") || id.equals("soul_fire") || id.contains("cobweb") || id.contains("sweet_berry"));
