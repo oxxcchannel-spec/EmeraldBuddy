@@ -53,7 +53,11 @@ def replacements = [
 ]
 
 tasks.register('portSources', Copy) {
-	from("${common}/java")
+	from("${common}/java") {
+		// Файлы, у которых есть своя версия для 1.21.11 в src/override, не копируем.
+		def overrides = fileTree("src/override/java").files.collect { it.name }
+		exclude { el -> !el.directory && overrides.contains(el.name) }
+	}
 	into(ported.map { it.dir("java") })
 	inputs.property("replacements", replacements.collect { it[0].toString() + "=>" + it[1] }.join("\n"))
 	filteringCharset = 'UTF-8'

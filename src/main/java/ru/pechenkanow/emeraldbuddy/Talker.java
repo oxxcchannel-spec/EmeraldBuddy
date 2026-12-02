@@ -107,7 +107,7 @@ public final class Talker {
 		Minecraft mc = Minecraft.getInstance();
 		if (l.voice) Tts.speak(text);
 		if (cfg.chatLog && mc.player != null) {
-			mc.player.sendSystemMessage(Component.literal("§a◆ " + cfg.name + "§7: §f" + text));
+			Compat.chat(mc.player, Component.literal("§a◆ " + cfg.name + "§7: §f" + text));
 		}
 	}
 

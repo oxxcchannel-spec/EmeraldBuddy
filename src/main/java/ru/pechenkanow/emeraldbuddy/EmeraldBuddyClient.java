@@ -109,7 +109,7 @@ public final class EmeraldBuddyClient implements ClientModInitializer {
 			pet = null;
 			if (!licenseNotified) {
 				licenseNotified = true;
-				mc.player.sendSystemMessage(Component.literal("§a◆ Изумрудный питомец§7 не активирован. Введи ключ: §f/gemkey <ключ>"
+				Compat.chat(mc.player, Component.literal("§a◆ Изумрудный питомец§7 не активирован. Введи ключ: §f/gemkey <ключ>"
 						+ (License.lastError().isEmpty() || PetConfig.get().licenseKey.isBlank() ? "" : "\n§c" + License.lastError())));
 			}
 			return;
@@ -174,7 +174,7 @@ public final class EmeraldBuddyClient implements ClientModInitializer {
 		Talker.markUserSpoke();
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player != null && PetConfig.get().chatLog) {
-			mc.player.sendSystemMessage(Component.literal("§7Ты → " + PetConfig.get().name + ": " + q));
+			Compat.chat(mc.player, Component.literal("§7Ты → " + PetConfig.get().name + ": " + q));
 		}
 	}
 
@@ -591,7 +591,7 @@ public final class EmeraldBuddyClient implements ClientModInitializer {
 				.then(ClientCommands.literal("take").executes(c -> fromHand(c.getSource(), slot)))
 				.then(ClientCommands.literal("none").executes(c -> setSlot(slot, "")))
 				.then(ClientCommands.literal("item").then(ClientCommands.argument("item", ItemArgument.item(build))
-						.executes(c -> setSlot(slot, BuiltInRegistries.ITEM.getKey(ItemArgument.getItem(c, "item").createItemStack(1).getItem()).toString()))));
+						.executes(c -> setSlot(slot, BuiltInRegistries.ITEM.getKey(Compat.item(ItemArgument.getItem(c, "item"))).toString()))));
 		for (Map.Entry<String, String> e : Accessories.presets(slot).entrySet()) {
 			b.then(ClientCommands.literal(e.getKey()).executes(c -> setSlot(slot, e.getValue())));
 		}
