@@ -114,7 +114,17 @@ public final class Brain {
 			}
 		}).whenComplete((reply, err) -> mc.execute(() -> {
 			busy = false;
-			if (err != null) EmeraldBuddyClient.LOG.warn("ИИ не ответил: {}", err.toString());
+			if (err != null) {
+				EmeraldBuddyClient.LOG.warn("ИИ не ответил: {}", err.toString());
+				// Понятная подсказка про ключ/баланс DeepSeek (один раз за ошибку).
+				String m = String.valueOf(err.getMessage());
+				int i = m.indexOf("DeepSeek:");
+				if (i >= 0 && !m.equals(lastAiError)) {
+					lastAiError = m;
+					Talker.sayQuiet(m.substring(i).split("\\n")[0] + ". Пока отвечаю сам.");
+					return;
+				}
+			}
 			if (err != null || reply == null || reply.isBlank()) {
 				Talker.say(offline(question, ctx));
 			} else {
@@ -241,6 +251,9 @@ public final class Brain {
 
 	// ================================================================== ИИ
 
+	private static volatile boolean deepseekThinkingOff = true;
+	private static volatile String lastAiError = "";
+
 	private static String askAi(String question, Context ctx, PetConfig cfg, AiConnector.Endpoint ep) {
 		try {
 			JsonObject body = new JsonObject();
@@ -248,6 +261,13 @@ public final class Brain {
 			body.addProperty("temperature", 0.9);
 			body.addProperty("max_tokens", 120);
 			body.addProperty("stream", false);
+			boolean isDeepSeek = "DeepSeek".equals(ep.name());
+			if (isDeepSeek && deepseekThinkingOff) {
+				// Без «размышлений» — питомцу нужен быстрый короткий ответ.
+				JsonObject thinking = new JsonObject();
+				thinking.addProperty("type", "disabled");
+				body.add("thinking", thinking);
+			}
 
 			JsonArray messages = new JsonArray();
 			messages.add(msg("system", systemPrompt(cfg, ctx)));
@@ -267,6 +287,13 @@ public final class Brain {
 			if (!ep.key().isBlank()) req.header("Authorization", "Bearer " + ep.key());
 
 			HttpResponse<String> resp = HTTP.send(req.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+			if (resp.statusCode() == 400 && isDeepSeek && deepseekThinkingOff) {
+				// API не принял параметр thinking — пробуем без него.
+				deepseekThinkingOff = false;
+				return askAi(question, ctx, cfg, ep);
+			}
+			if (resp.statusCode() == 401 && isDeepSeek) throw new RuntimeException("DeepSeek: неверный ключ");
+			if (resp.statusCode() == 402 && isDeepSeek) throw new RuntimeException("DeepSeek: на балансе нет денег");
 			if (resp.statusCode() / 100 != 2) {
 				throw new RuntimeException("HTTP " + resp.statusCode() + ": " + resp.body());
 			}

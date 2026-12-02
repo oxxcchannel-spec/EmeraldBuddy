@@ -290,15 +290,15 @@ public final class SettingsScreen extends Screen {
 		addRenderableWidget(toggle("Характер меняется сам: ", c.evolvingPersonality, v -> c.evolvingPersonality = v, x1, y, 150));
 		addRenderableWidget(toggle("Повтор реплик в чат: ", c.chatLog, v -> c.chatLog = v, x2, y, 150));
 		y += 24;
-		String[] aiModes = {"auto", "off", "manual"};
-		String[] aiNames = {"Авто", "Выкл", "Свой сервер"};
+		String[] aiModes = {"auto", "deepseek", "off", "manual"};
+		String[] aiNames = {"Авто", "DeepSeek", "Выкл", "Свой сервер"};
 		int ai = Math.max(0, java.util.Arrays.asList(aiModes).indexOf(c.aiMode));
 		addRenderableWidget(Button.builder(Component.literal("ИИ: " + aiNames[ai]), b -> {
 			c.aiMode = aiModes[(ai + 1) % aiModes.length];
 			PetConfig.save();
 			AiConnector.reconnect();
 			reopen();
-		}).tooltip(Tooltip.create(Component.literal("Авто: Ollama → LM Studio → бесплатный онлайн. Свой сервер: /gem ai url ..."))).bounds(x1, y, 150, 20).build());
+		}).tooltip(Tooltip.create(Component.literal("Авто: DeepSeek (если введён ключ) → Ollama → LM Studio → бесплатный онлайн. Ключ DeepSeek: /gem ai deepseek key <ключ>"))).bounds(x1, y, 150, 20).build());
 		addRenderableWidget(toggle("Онлайн-ИИ разрешён: ", c.aiAllowOnline, v -> {
 			c.aiAllowOnline = v;
 			AiConnector.reconnect();

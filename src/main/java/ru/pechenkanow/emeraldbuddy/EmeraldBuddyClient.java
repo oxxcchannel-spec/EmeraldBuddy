@@ -433,6 +433,20 @@ public final class EmeraldBuddyClient implements ClientModInitializer {
 					return 1;
 				})
 				.then(ClientCommands.literal("auto").executes(c -> aiMode(c.getSource(), "auto")))
+				.then(ClientCommands.literal("deepseek")
+						.executes(c -> aiMode(c.getSource(), "deepseek"))
+						.then(ClientCommands.literal("key").then(ClientCommands.argument("key", StringArgumentType.greedyString()).executes(c -> {
+							PetConfig.get().deepseekKey = StringArgumentType.getString(c, "key").strip();
+							return aiMode(c.getSource(), "deepseek");
+						})))
+						.then(ClientCommands.literal("model").then(ClientCommands.argument("model", StringArgumentType.greedyString()).executes(c -> {
+							PetConfig.get().deepseekModel = StringArgumentType.getString(c, "model").strip();
+							return aiMode(c.getSource(), "deepseek");
+						})))
+						.then(ClientCommands.literal("off").executes(c -> {
+							PetConfig.get().deepseekKey = "";
+							return aiMode(c.getSource(), "auto");
+						})))
 				.then(ClientCommands.literal("off").executes(c -> aiMode(c.getSource(), "off")))
 				.then(ClientCommands.literal("reconnect").executes(c -> aiMode(c.getSource(), PetConfig.get().aiMode)))
 				.then(ClientCommands.literal("online")

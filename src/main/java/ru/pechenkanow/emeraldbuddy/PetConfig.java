@@ -120,6 +120,10 @@ public final class PetConfig {
 	public String aiUrl = "http://localhost:11434/v1/chat/completions";
 	public String aiModel = "llama3.2";
 	public String aiKey = "";
+	/** Ключ DeepSeek (platform.deepseek.com). Если задан — в режиме «авто» DeepSeek используется первым. */
+	public String deepseekKey = "";
+	/** Модель DeepSeek: deepseek-flash (быстрая) или deepseek-v4-pro. */
+	public String deepseekModel = "deepseek-flash";
 
 	// --- Голосовой ввод (Vosk, офлайн) ---
 	public boolean voiceEnabled = true;

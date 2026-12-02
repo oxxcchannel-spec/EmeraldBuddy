@@ -38,6 +38,7 @@ public final class AiConnector {
 		PetConfig cfg = PetConfig.get();
 		if ("off".equals(cfg.aiMode)) return "выключен (только офлайн-ответы)";
 		Endpoint e = current;
+		if (e == null && "deepseek".equals(cfg.aiMode) && cfg.deepseekKey.isBlank()) return "DeepSeek выбран, но ключ не введён: /gem ai deepseek key <ключ>";
 		if (e == null) return "не найден — отвечаю офлайн (режим " + cfg.aiMode + ")";
 		return e.name + " · модель " + e.model + (e.online ? " · онлайн" : " · на этом ПК");
 	}
@@ -93,7 +94,18 @@ public final class AiConnector {
 		}
 	}
 
+	public static final String DEEPSEEK_URL = "https://api.deepseek.com/chat/completions";
+
+	private static Endpoint deepseek(PetConfig cfg) {
+		return new Endpoint("DeepSeek", DEEPSEEK_URL, cfg.deepseekModel.isBlank() ? "deepseek-flash" : cfg.deepseekModel, cfg.deepseekKey, true);
+	}
+
 	private static Endpoint probe(PetConfig cfg) {
+		// DeepSeek: явно выбран, или в «авто», если введён ключ.
+		if (!cfg.deepseekKey.isBlank() && ("deepseek".equals(cfg.aiMode) || "auto".equals(cfg.aiMode))) {
+			return deepseek(cfg);
+		}
+		if ("deepseek".equals(cfg.aiMode)) return null; // выбран DeepSeek, но ключа нет
 		if ("manual".equals(cfg.aiMode)) {
 			return new Endpoint("свой сервер", cfg.aiUrl, cfg.aiModel, cfg.aiKey, !cfg.aiUrl.contains("localhost") && !cfg.aiUrl.contains("127.0.0.1"));
 		}
