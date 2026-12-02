@@ -42,7 +42,7 @@ final class VoskEngine {
 		return new VoskEngine(new Model(findModelRoot(modelDir).toAbsolutePath().toString()));
 	}
 
-	String transcribe(short[] pcm16k) {
+	String transcribe(short[] pcm16k) throws Exception {
 		byte[] bytes = new byte[pcm16k.length * 2];
 		for (int i = 0; i < pcm16k.length; i++) {
 			bytes[2 * i] = (byte) pcm16k[i];
