@@ -13,7 +13,7 @@ public final class Compat {
 		player.displayClientMessage(message, false);
 	}
 
-	public static Item item(ItemInput input) {
+	public static Item item(ItemInput input) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
 		return input.createItemStack(1, false).getItem();
 	}
 }

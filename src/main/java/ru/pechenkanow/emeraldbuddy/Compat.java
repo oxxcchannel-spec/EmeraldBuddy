@@ -18,7 +18,7 @@ public final class Compat {
 	}
 
 	/** Предмет из аргумента команды. */
-	public static Item item(ItemInput input) {
+	public static Item item(ItemInput input) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
 		return input.createItemStack(1).getItem();
 	}
 }
